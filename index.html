@@ -1,0 +1,2642 @@
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Duality tracker</title>
+    <style>
+      :root {
+        --bg: #a87444;
+        --black: #8f61a8;
+        --white: #e01b8e;
+        --face-line: #231f20;
+        --text-subtle: rgba(73, 45, 23, 0.72);
+        --condensed:
+          "Futura-CondensedExtraBold", "Futura Condensed", "Avenir Next Condensed",
+          "Arial Narrow", "Roboto Condensed", "Impact", sans-serif;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        min-height: 100svh;
+        min-height: 100dvh;
+        overscroll-behavior: none;
+        -webkit-text-size-adjust: 100%;
+        display: grid;
+        place-items: center;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      }
+
+      .app {
+        width: min(96vw, 980px);
+        min-height: 100svh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        gap: clamp(12px, 2.2vh, 24px);
+        padding: calc(10px + env(safe-area-inset-top)) 0 calc(6px + env(safe-area-inset-bottom));
+        box-sizing: border-box;
+      }
+
+      .instruction {
+        margin: 0;
+        max-width: 68ch;
+        text-align: center;
+        font-size: clamp(13px, 1.33vw, 14px);
+        line-height: 1.3;
+        letter-spacing: 0.01em;
+        color: rgba(73, 45, 23, 0.56);
+      }
+
+      .symbol-stage {
+        width: min(88vw, 74vh, 760px);
+        height: min(88vw, 74vh, 760px);
+        position: relative;
+        margin-top: auto;
+      }
+
+      .wrap {
+        width: 100%;
+        height: 100%;
+        display: grid;
+        place-items: center;
+      }
+
+      .date-stamp {
+        position: absolute;
+        z-index: 2;
+        font-family: var(--condensed);
+        font-size: clamp(14px, 2.8vmin, 30px);
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0.028em;
+        text-transform: uppercase;
+        user-select: none;
+        pointer-events: none;
+        display: none;
+      }
+
+      .date-top {
+        top: -3.6%;
+        right: -2.8%;
+        color: var(--white);
+      }
+
+      .date-bottom {
+        bottom: -3.6%;
+        left: -2.8%;
+        transform: rotate(180deg);
+        transform-origin: center;
+        color: var(--black);
+      }
+
+      .meta {
+        width: min(94vw, 760px);
+        display: grid;
+        justify-items: center;
+        gap: 5px;
+        margin-top: 0;
+        margin-bottom: 2px;
+      }
+
+      .balance-meter {
+        width: min(26vw, 210px);
+        display: grid;
+        justify-items: center;
+        gap: 4px;
+        margin-top: 0;
+      }
+
+      .balance-track {
+        width: 100%;
+        height: clamp(8px, 1.05vmin, 11px);
+        border-radius: 999px;
+        border: 1px solid rgba(0, 0, 0, 0.92);
+        overflow: hidden;
+        display: flex;
+        background: rgba(0, 0, 0, 0.12);
+        position: relative;
+        box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset;
+        touch-action: none;
+        user-select: none;
+        cursor: ew-resize;
+      }
+
+      .balance-fill {
+        height: 100%;
+        flex: 0 0 auto;
+        transition: width 90ms linear;
+      }
+
+      .balance-fill-negative {
+        background: #000;
+      }
+
+      .balance-fill-positive {
+        background: #fff;
+      }
+
+      .balance-handle {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 0;
+        border-left: 1px solid rgba(0, 0, 0, 0.86);
+        pointer-events: none;
+      }
+
+      .balance-label-row {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        font-family: "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+        font-weight: 700;
+        font-size: clamp(11px, 1.2vmin, 18px);
+        line-height: 1;
+      }
+
+      .balance-label-negative {
+        color: rgba(0, 0, 0, 0.96);
+      }
+
+      .balance-label-positive {
+        color: rgba(0, 0, 0, 0.96);
+      }
+
+      .instruction-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        font-size: clamp(13px, 1.33vw, 14px);
+        margin-top: 0;
+      }
+
+      .instruction-row .instruction {
+        max-width: 68ch;
+        white-space: normal;
+      }
+
+      .button-row {
+        display: grid;
+        place-items: center;
+        width: 100%;
+      }
+
+      .shot-btn {
+        border: 1px solid rgba(73, 45, 23, 0.34);
+        background: transparent;
+        color: rgba(73, 45, 23, 0.44);
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-family: inherit;
+        font-size: clamp(10px, 1.02vw, 11px);
+        font-weight: 400;
+        letter-spacing: 0.01em;
+        line-height: 1.2;
+        cursor: pointer;
+        appearance: none;
+        -webkit-appearance: none;
+        transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+      }
+
+      .shot-btn:hover {
+        background: rgba(73, 45, 23, 0.08);
+      }
+
+      .shot-btn:active {
+        background: rgba(73, 45, 23, 0.12);
+      }
+
+      .shot-btn.is-saving {
+        opacity: 0.75;
+      }
+
+      .shot-btn:focus-visible {
+        outline: 2px solid rgba(17, 17, 17, 0.4);
+        outline-offset: 2px;
+      }
+
+      .save-status {
+        min-height: 1em;
+        margin: 0;
+        font-size: clamp(9px, 0.92vw, 10px);
+        color: rgba(73, 45, 23, 0.38);
+      }
+
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      @media (max-width: 760px) {
+        .app {
+          position: relative;
+          gap: 10px;
+          justify-content: center;
+          padding-top: calc(8px + env(safe-area-inset-top));
+          padding-bottom: calc(10px + env(safe-area-inset-bottom));
+        }
+
+        .symbol-stage {
+          width: min(94vw, 70vh, 620px);
+          height: min(94vw, 70vh, 620px);
+          margin-top: 0;
+        }
+
+        .meta {
+          position: absolute;
+          left: 50%;
+          transform: translateX(-50%);
+          bottom: calc(6px + env(safe-area-inset-bottom));
+          width: min(98vw, 680px);
+          gap: 4px;
+          margin: 0;
+        }
+
+        .balance-meter {
+          width: min(36vw, 180px);
+          gap: 4px;
+          margin-top: 0;
+        }
+
+        .balance-track {
+          height: clamp(7px, 2.1vmin, 10px);
+        }
+
+        .balance-label-row {
+          font-size: clamp(9px, 2.6vmin, 13px);
+        }
+
+        .instruction {
+          font-size: clamp(10px, 2.9vw, 13px);
+          color: rgba(73, 45, 23, 0.86);
+          white-space: nowrap;
+        }
+
+        .instruction-row .instruction {
+          max-width: 98vw;
+        }
+
+        .shot-btn {
+          font-size: clamp(8px, 2.45vw, 11px);
+          color: rgba(73, 45, 23, 0.74);
+          border-color: rgba(73, 45, 23, 0.58);
+          padding: 3px 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <section class="symbol-stage" aria-label="Duality symbol with date">
+        <div class="date-stamp date-top" id="dateTop"></div>
+        <section class="wrap">
+          <canvas id="yy" aria-label="Interactive dual-face mood tracker"></canvas>
+        </section>
+        <div class="date-stamp date-bottom" id="dateBottom"></div>
+      </section>
+
+      <section class="balance-meter" aria-label="Positivity and negativity balance">
+        <div
+          class="balance-track"
+          id="balanceTrack"
+          role="slider"
+          aria-label="Positivity ratio"
+          aria-valuemin="2"
+          aria-valuemax="98"
+          aria-valuenow="50"
+          tabindex="0"
+        >
+          <div class="balance-fill balance-fill-negative" id="balanceNegativeFill"></div>
+          <div class="balance-fill balance-fill-positive" id="balancePositiveFill"></div>
+          <div class="balance-handle" id="balanceHandle"></div>
+        </div>
+        <div class="balance-label-row">
+          <span class="balance-label-negative" id="balanceNegativeLabel">negativity 50%</span>
+          <span class="balance-label-positive" id="balancePositiveLabel">positivity 50%</span>
+        </div>
+      </section>
+
+      <section class="meta">
+        <p class="instruction">drag and manipulate the faces to express your current mood</p>
+        <p class="instruction">notice the balance of light and dark within you today</p>
+        <div class="instruction-row">
+          <p class="instruction">take a screenshot to capture this timestamped self portrait</p>
+        </div>
+        <div class="button-row">
+          <button class="shot-btn" id="saveShot" type="button">screenshot</button>
+        </div>
+        <p class="save-status" id="saveStatus" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        const TAU = Math.PI * 2;
+        const canvas = document.getElementById("yy");
+        const dateTop = document.getElementById("dateTop");
+        const dateBottom = document.getElementById("dateBottom");
+        const saveShotButton = document.getElementById("saveShot");
+        const saveStatus = document.getElementById("saveStatus");
+        const balanceTrack = document.getElementById("balanceTrack");
+        const balanceNegativeFill = document.getElementById("balanceNegativeFill");
+        const balancePositiveFill = document.getElementById("balancePositiveFill");
+        const balanceHandle = document.getElementById("balanceHandle");
+        const balanceNegativeLabel = document.getElementById("balanceNegativeLabel");
+        const balancePositiveLabel = document.getElementById("balancePositiveLabel");
+        const ctx = canvas.getContext("2d", { alpha: true });
+        const rootStyles = getComputedStyle(document.documentElement);
+
+        const COLORS = {
+          bg: rootStyles.getPropertyValue("--bg").trim() || "#a87444",
+          black: rootStyles.getPropertyValue("--black").trim() || "#8f61a8",
+          white: rootStyles.getPropertyValue("--white").trim() || "#e01b8e",
+          line: rootStyles.getPropertyValue("--face-line").trim() || "#231f20",
+        };
+        const LOOK_TEST = Object.freeze({
+          // Quick revert: set enabled to false.
+          enabled: true,
+          // Temporary look test palette and stroke visibility.
+          colors: {
+            black: "#64418e",
+            white: "#ff6699",
+          },
+          drawDividerStroke: false,
+          drawOuterStroke: true,
+          drawEyeStroke: false,
+        });
+        if (LOOK_TEST.enabled) {
+          COLORS.black = LOOK_TEST.colors.black;
+          COLORS.white = LOOK_TEST.colors.white;
+        }
+
+        const CONDENSED_FONT_STACK =
+          '"Futura-CondensedExtraBold","Futura Condensed","Avenir Next Condensed","Arial Narrow","Roboto Condensed","Impact",sans-serif';
+
+        const isIOSLike =
+          /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+        // Same core interaction fields as the yin-yang version.
+        const PUSH_MIN = 0.02;
+        const PUSH_MAX = 0.98;
+        const EYE_HIDE_AREA_THRESHOLD = 0.1;
+        const FACE_EDGE_PADDING_CSS = 20;
+        const FEATURE_PADDING_CSS = 8;
+        const EYE_DRAG_HIT_PAD_CSS = 8;
+        const OUTLINE_WIDTH_CSS = 4;
+        const OUTER_RING_WEIGHT = 1.36;
+
+        // Divider profile sampled from face_lines.svg (rest pose).
+        const BASE_PROFILE = Object.freeze([
+          [-0.94, 0.0],
+          [-0.8617, 0.0],
+          [-0.7833, 0.0],
+          [-0.705, 0.0],
+          [-0.6267, 0.0],
+          [-0.5483, 0.006],
+          [-0.47, 0.1609],
+          [-0.3917, 0.3502],
+          [-0.3133, 0.3728],
+          [-0.235, 0.3534],
+          [-0.1567, 0.3094],
+          [-0.0783, 0.1928],
+          [0.0, 0.0179],
+          [0.0783, -0.148],
+          [0.1567, -0.3143],
+          [0.235, -0.3485],
+          [0.3133, -0.3079],
+          [0.3917, -0.2029],
+          [0.47, -0.0526],
+          [0.5483, -0.0047],
+          [0.6267, 0.0],
+          [0.705, 0.0],
+          [0.7833, 0.0],
+          [0.8617, 0.0],
+          [0.94, 0.0],
+        ]);
+
+        const FACE_SVG_VIEWBOX = 561.63;
+        const FACE_BASE_LEFT_PATH_D =
+          "M276.48,261.72l-.58,56.31-108.37-26.88c5.17,22.76,10.91,43.83,19.28,64.58,7.65,18.95,12.48,23.69,30.53,32.82,18.97,8.96,38.39,15.68,58.69,22.04l.78,140.58c-147.99-2.19-266.18-123.17-266.43-269.88C10.14,134.1,128.58,12.54,277.04,10.46l-.95,151.35c19.28-5.28,37.54-8.09,56.57-7.07,21.15.93,48.69,9.96,46.55,35.98-1.61,19.59-9.64,38.83-22.98,53.6-17.85,19.76-52.42,26.33-79.75,17.4ZM214.95,90.7";
+        const FACE_SVG_PATH_D = Object.freeze({
+          eyeLeft:
+            "M223.73,138.39c7.73-9.22,9.73-27.23-1.46-37.65-5.68-5.29-14.11-4.58-19.24,1.8-8.52,10.6-7.87,26.73,1.61,36.68,5.34,5.6,14.18,5.03,19.08-.82Z",
+          shared:
+            "M328.76,443.71c4.91-5.85,13.74-6.42,19.08-.82,9.48,9.95,10.14,26.07,1.61,36.68-5.13,6.38-13.56,7.09-19.24,1.8-11.19-10.43-9.19-28.43-1.46-37.65Z",
+        });
+
+        const saveState = {
+          isSaving: false,
+          statusTimeout: 0,
+        };
+        const ORIENTATION_ANGLE = Object.freeze({
+          white: 0,
+          black: Math.PI,
+        });
+        const viewRotation = {
+          current: 0,
+          target: 0,
+        };
+
+        const state = {
+          whitePush: 0.5,
+          blackPush: 0.5,
+          whiteLift: 0,
+          blackLift: 0,
+          whiteLocalShiftX: 0,
+          blackLocalShiftX: 0,
+          whiteLocalShiftY: 0,
+          blackLocalShiftY: 0,
+          whiteMouthWidth: 0,
+          blackMouthWidth: 0,
+          whiteMouthHeight: 0,
+          blackMouthHeight: 0,
+          whiteFocusY: -0.5,
+          blackFocusY: 0.5,
+        };
+
+        const stateTarget = { ...state };
+        const STATE_KEYS = Object.keys(state);
+
+        const drag = {
+          active: false,
+          pointerId: null,
+          mode: null, // "white" | "black"
+          eyeGrab: null, // "top" | "bottom" | null
+          start: { x: 0, y: 0 },
+          last: { x: 0, y: 0 },
+          startWhitePush: 0.5,
+          startBlackPush: 0.5,
+          startWhiteLift: 0,
+          startBlackLift: 0,
+          startWhiteLocalShiftX: 0,
+          startBlackLocalShiftX: 0,
+          startWhiteLocalShiftY: 0,
+          startBlackLocalShiftY: 0,
+          startWhiteMouthWidth: 0,
+          startBlackMouthWidth: 0,
+          startWhiteMouthHeight: 0,
+          startBlackMouthHeight: 0,
+          startWhiteFocusY: -0.5,
+          startBlackFocusY: 0.5,
+          grabYNorm: 0,
+          noseGrab: 0,
+          mouthGrab: 0,
+          topInfluence: 0.5,
+          bottomInfluence: 0.5,
+        };
+        const balanceDrag = {
+          active: false,
+          pointerId: null,
+          side: "white",
+        };
+        let balancePositiveRatio = 0.5;
+
+        const EYE_ANCHORS = Object.freeze({
+          top: { xNorm: -0.244, yNorm: -0.569, radiusScale: 0.11 },
+          bottom: { xNorm: 0.212, yNorm: 0.636, radiusScale: 0.11 },
+        });
+
+        const EYE_LOAD_TARGETS = Object.freeze({
+          top: { xNorm: -0.43, yNorm: -0.56 },
+          bottom: { xNorm: 0.33, yNorm: 0.60 },
+        });
+        const EYE_LOAD_BLEND_DEFORM = 0.18;
+
+        const eyeMemory = {
+          top: null,
+          bottom: null,
+        };
+
+        function clamp(n, min, max) {
+          return Math.min(max, Math.max(min, n));
+        }
+
+        function smoothstep(edge0, edge1, x) {
+          if (edge0 === edge1) return x < edge0 ? 0 : 1;
+          const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+          return t * t * (3 - 2 * t);
+        }
+
+        function gaussian(v, center, sigma) {
+          return Math.exp(-Math.pow((v - center) / Math.max(1e-6, sigma), 2));
+        }
+
+        function clampPush(v) {
+          return clamp(v, PUSH_MIN, PUSH_MAX);
+        }
+
+        function setViewRotationForSide(side) {
+          const next = ORIENTATION_ANGLE[side] ?? 0;
+          viewRotation.target = next;
+          viewRotation.current = next;
+        }
+
+        function setBalanceFromPositiveRatio(positiveRatio, sideHint) {
+          const positive = clampPush(positiveRatio);
+          const negative = clampPush(1 - positive);
+          stateTarget.whitePush = positive;
+          stateTarget.blackPush = negative;
+          // Slider should feel direct and deterministic.
+          state.whitePush = positive;
+          state.blackPush = negative;
+          if (sideHint) {
+            setViewRotationForSide(sideHint);
+          }
+        }
+
+        function getPositiveRatioFromGeometry(geometryState) {
+          const points = geometryState?.dividerPoints;
+          const R = geometryState?.R;
+          if (!points || points.length < 2 || !(R > 0)) {
+            return clampPush(state.whitePush);
+          }
+
+          let whiteAccum = 0;
+          let totalAccum = 0;
+          for (let i = 0; i < points.length; i += 1) {
+            const p = points[i];
+            const outerX = Math.sqrt(Math.max(0, R * R - p.y * p.y));
+            const dividerX = clamp(p.x, -outerX, outerX);
+            const whiteWidth = outerX + dividerX;
+            const totalWidth = outerX * 2;
+            whiteAccum += whiteWidth;
+            totalAccum += totalWidth;
+          }
+
+          if (totalAccum <= 1e-6) {
+            return clampPush(state.whitePush);
+          }
+          return clamp(whiteAccum / totalAccum, PUSH_MIN, PUSH_MAX);
+        }
+
+        function updateBalanceMeter(geometryState) {
+          if (
+            !balanceTrack ||
+            !balanceNegativeFill ||
+            !balancePositiveFill ||
+            !balanceHandle ||
+            !balanceNegativeLabel ||
+            !balancePositiveLabel
+          ) {
+            return;
+          }
+
+          const positive = getPositiveRatioFromGeometry(geometryState);
+          const negative = 1 - positive;
+          balancePositiveRatio = positive;
+
+          const negPct = Math.round(negative * 100);
+          const posPct = Math.round(positive * 100);
+          const splitPct = negative * 100;
+
+          balanceNegativeFill.style.width = `${splitPct}%`;
+          balancePositiveFill.style.width = `${100 - splitPct}%`;
+          balanceHandle.style.left = `${splitPct}%`;
+          balanceNegativeLabel.textContent = `negativity ${negPct}%`;
+          balancePositiveLabel.textContent = `positivity ${posPct}%`;
+          balanceTrack.setAttribute("aria-valuenow", String(posPct));
+          balanceTrack.setAttribute(
+            "aria-valuetext",
+            `${negPct}% negativity, ${posPct}% positivity`
+          );
+        }
+
+        function getBalanceTrackXNorm(e) {
+          const rect = balanceTrack.getBoundingClientRect();
+          const width = Math.max(1, rect.width);
+          const x = clamp(e.clientX - rect.left, 0, width);
+          return x / width;
+        }
+
+        function createPath2DSafely(pathData) {
+          if (typeof Path2D !== "function" || !pathData) return null;
+          try {
+            return new Path2D(pathData);
+          } catch (_) {
+            return null;
+          }
+        }
+
+        let dividerProfile = BASE_PROFILE;
+        const FACE_DIVIDER_PATH = createPath2DSafely(FACE_BASE_LEFT_PATH_D);
+        const dividerProbeCanvas = document.createElement("canvas");
+        const dividerProbeCtx = dividerProbeCanvas.getContext("2d");
+
+        function smoothProfileSamples(profile, passes = 2, maxStep = 0.06) {
+          if (!profile || profile.length < 5) return profile;
+          let xs = profile.map((point) => point[1]);
+          const n = xs.length;
+          for (let pass = 0; pass < passes; pass += 1) {
+            const next = xs.slice();
+            for (let i = 1; i < n - 1; i += 1) {
+              next[i] = (xs[i - 1] + 2 * xs[i] + xs[i + 1]) * 0.25;
+            }
+            xs = next;
+          }
+          for (let i = 1; i < n; i += 1) {
+            const delta = xs[i] - xs[i - 1];
+            if (Math.abs(delta) > maxStep) {
+              xs[i] = xs[i - 1] + Math.sign(delta) * maxStep;
+            }
+          }
+          return profile.map((point, index) => [point[0], clamp(xs[index], -1, 1)]);
+        }
+
+        function initializeDividerProfileFromSvgPath() {
+          if (!dividerProbeCtx || !FACE_DIVIDER_PATH) return;
+          const view = FACE_SVG_VIEWBOX;
+          const probeSize = Math.max(2, Math.ceil(view));
+          dividerProbeCanvas.width = probeSize;
+          dividerProbeCanvas.height = probeSize;
+          dividerProbeCtx.setTransform(1, 0, 0, 1, 0, 0);
+          dividerProbeCtx.clearRect(0, 0, probeSize, probeSize);
+
+          const sampleCount = 241;
+          const scanStep = 0.5;
+          const sampled = [];
+          for (let i = 0; i < sampleCount; i += 1) {
+            const yNorm = -1 + (2 * i) / (sampleCount - 1);
+            const y = ((yNorm + 1) * 0.5) * view;
+            let rightmostInside = null;
+
+            for (let x = 0; x <= view; x += scanStep) {
+              if (dividerProbeCtx.isPointInPath(FACE_DIVIDER_PATH, x, y)) {
+                rightmostInside = x;
+              }
+            }
+
+            if (rightmostInside == null) {
+              sampled.push([yNorm, 0]);
+              continue;
+            }
+
+            let lo = rightmostInside;
+            let hi = Math.min(view, rightmostInside + scanStep);
+            for (let j = 0; j < 14; j += 1) {
+              const mid = (lo + hi) * 0.5;
+              if (dividerProbeCtx.isPointInPath(FACE_DIVIDER_PATH, mid, y)) {
+                lo = mid;
+              } else {
+                hi = mid;
+              }
+            }
+            const xNorm = (lo / view) * 2 - 1;
+            sampled.push([yNorm, xNorm]);
+          }
+
+          if (sampled.length >= 16) {
+            dividerProfile = Object.freeze(smoothProfileSamples(sampled, 2, 0.055));
+          }
+        }
+        initializeDividerProfileFromSvgPath();
+
+        const FACE_SOURCE_PATHS = (() => {
+          const eyeLeft = createPath2DSafely(FACE_SVG_PATH_D.eyeLeft);
+          const shared = createPath2DSafely(FACE_SVG_PATH_D.shared);
+          if (!eyeLeft || !shared) return null;
+          return { eyeLeft, shared };
+        })();
+
+        function getCanvasScale() {
+          return canvas.width / Math.max(1, canvas.clientWidth || 1);
+        }
+
+        function formatDisplayDate(date = new Date()) {
+          const parts = new Intl.DateTimeFormat("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          }).formatToParts(date);
+          const month = (parts.find((part) => part.type === "month")?.value || "").toUpperCase();
+          const day = parts.find((part) => part.type === "day")?.value || "";
+          const year = parts.find((part) => part.type === "year")?.value || "";
+          return `${month} ${day} ${year}`.trim();
+        }
+
+        function renderDateStamps() {
+          const stamp = formatDisplayDate(new Date());
+          dateTop.textContent = stamp;
+          dateBottom.textContent = stamp;
+        }
+
+        renderDateStamps();
+        window.setInterval(renderDateStamps, 60_000);
+
+        function formatFilenameStamp(date = new Date()) {
+          const year = String(date.getFullYear());
+          const month = String(date.getMonth() + 1).padStart(2, "0");
+          const day = String(date.getDate()).padStart(2, "0");
+          const hour = String(date.getHours()).padStart(2, "0");
+          const minute = String(date.getMinutes()).padStart(2, "0");
+          const second = String(date.getSeconds()).padStart(2, "0");
+          return {
+            date: `${year}-${month}-${day}`,
+            time: `${hour}-${minute}-${second}`,
+          };
+        }
+
+        function setSaveStatus(message) {
+          saveStatus.textContent = message;
+          if (saveState.statusTimeout) {
+            clearTimeout(saveState.statusTimeout);
+            saveState.statusTimeout = 0;
+          }
+          if (!message) return;
+          saveState.statusTimeout = window.setTimeout(() => {
+            saveStatus.textContent = "";
+            saveState.statusTimeout = 0;
+          }, 2600);
+        }
+
+        function resizeCanvasToDisplaySize() {
+          const rect = canvas.getBoundingClientRect();
+          const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+          const w = Math.max(2, Math.round(rect.width * dpr));
+          const h = Math.max(2, Math.round(rect.height * dpr));
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+        }
+
+        function rotatePoint(x, y, angle) {
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          return {
+            x: x * cos - y * sin,
+            y: x * sin + y * cos,
+          };
+        }
+
+        function getLocalPoint(e) {
+          const rect = canvas.getBoundingClientRect();
+          const sx = canvas.width / Math.max(1, rect.width);
+          const sy = canvas.height / Math.max(1, rect.height);
+          const x = (e.clientX - rect.left) * sx;
+          const y = (e.clientY - rect.top) * sy;
+          const centered = { x: x - canvas.width * 0.5, y: y - canvas.height * 0.5 };
+          return rotatePoint(centered.x, centered.y, -viewRotation.current);
+        }
+
+        function getRadius() {
+          return Math.min(canvas.width, canvas.height) * 0.44;
+        }
+
+        function isInsideCircle(x, y, R) {
+          return x * x + y * y <= R * R;
+        }
+
+        function sampleProfile(points, yNorm) {
+          const yn = clamp(yNorm, -1, 1);
+          const topY = points[0][0];
+          const bottomY = points[points.length - 1][0];
+          if (yn <= topY) return points[0][1] * smoothstep(-1, topY, yn);
+          if (yn >= bottomY) return points[points.length - 1][1] * (1 - smoothstep(bottomY, 1, yn));
+
+          for (let i = 0; i < points.length - 1; i += 1) {
+            const a = points[i];
+            const b = points[i + 1];
+            if (yn < a[0] || yn > b[0]) continue;
+            const t = (yn - a[0]) / Math.max(1e-9, b[0] - a[0]);
+            return a[1] + (b[1] - a[1]) * t;
+          }
+          return 0;
+        }
+
+        function getGrabInfluence(yNorm) {
+          const yn = clamp(yNorm, -1, 1);
+          const sigma = 0.46;
+          const topRaw = Math.exp(-Math.pow((yn + 0.52) / sigma, 2));
+          const bottomRaw = Math.exp(-Math.pow((yn - 0.52) / sigma, 2));
+          const sum = topRaw + bottomRaw + 1e-9;
+          return { top: topRaw / sum, bottom: bottomRaw / sum };
+        }
+
+        function getNoseZoneAffinity(yNorm) {
+          const yn = clamp(yNorm, -1, 1);
+          const upperNose = gaussian(yn, -0.02, 0.2);
+          const lowerNose = gaussian(yn, 0.24, 0.22);
+          return clamp(Math.max(upperNose, lowerNose), 0, 1);
+        }
+
+        function getMouthZoneAffinity(yNorm) {
+          const yn = clamp(yNorm, -1, 1);
+          const core = gaussian(yn, 0.24, 0.2);
+          const lower = gaussian(yn, 0.38, 0.24);
+          return clamp(core * 0.94 + lower * 0.62, 0, 1);
+        }
+
+        function getGlobalDeformAmount() {
+          const pushDelta =
+            Math.max(Math.abs(state.whitePush - 0.5), Math.abs(state.blackPush - 0.5)) * 2;
+          const liftDelta = Math.max(Math.abs(state.whiteLift), Math.abs(state.blackLift));
+          const localXDelta = Math.max(
+            Math.abs(state.whiteLocalShiftX),
+            Math.abs(state.blackLocalShiftX)
+          );
+          const localYDelta = Math.max(
+            Math.abs(state.whiteLocalShiftY),
+            Math.abs(state.blackLocalShiftY)
+          );
+          const mouthWidthDelta = Math.max(
+            Math.abs(state.whiteMouthWidth),
+            Math.abs(state.blackMouthWidth)
+          );
+          const mouthHeightDelta = Math.max(
+            Math.abs(state.whiteMouthHeight),
+            Math.abs(state.blackMouthHeight)
+          );
+          return clamp(
+            Math.max(pushDelta, liftDelta, localXDelta, localYDelta, mouthWidthDelta, mouthHeightDelta),
+            0,
+            1
+          );
+        }
+
+        function dividerXAtY(y, R) {
+          const yNorm = clamp(y / R, -1, 1);
+          const outerX = Math.sqrt(Math.max(0, R * R - y * y));
+          const dominance = clamp(state.whitePush - state.blackPush, -0.95, 0.95);
+          const whiteDelta = (state.whitePush - 0.5) * 2;
+          const blackDelta = (state.blackPush - 0.5) * 2;
+          const computeRawX = (yn) => {
+            const envelope = Math.pow(Math.max(0, 1 - yn * yn), 0.9);
+            const focusWhite = gaussian(yn, clamp(state.whiteFocusY, -1, 1), 0.36);
+            const focusBlack = gaussian(yn, clamp(state.blackFocusY, -1, 1), 0.36);
+            const mouthWidthDriveRaw = clamp(
+              state.whiteMouthWidth * focusWhite - state.blackMouthWidth * focusBlack,
+              -6,
+              6
+            );
+            const mouthHeightDriveRaw = clamp(
+              state.whiteMouthHeight * focusWhite - state.blackMouthHeight * focusBlack,
+              -6,
+              6
+            );
+            const mouthWidthDrive = Math.tanh(mouthWidthDriveRaw * 0.4) * 2.45;
+            const mouthHeightDrive = Math.tanh(mouthHeightDriveRaw * 0.36) * 2.15;
+            const mouthCore = gaussian(yn, 0.24, 0.12);
+            const mouthWide = gaussian(yn, 0.24, 0.28);
+            const mouthUpper = gaussian(yn, 0.14, 0.14);
+            const mouthLower = gaussian(yn, 0.37, 0.14);
+            const noseBand = clamp(
+              gaussian(yn, -0.02, 0.18) + gaussian(yn, 0.24, 0.2) * 0.82,
+              0,
+              1.5
+            );
+            const poleFade = 1 - smoothstep(0.74, 0.985, Math.abs(yn));
+            const localYShiftNorm = clamp(
+              (state.whiteLocalShiftY * focusWhite - state.blackLocalShiftY * focusBlack) *
+                envelope *
+                (0.24 + 0.52 * noseBand) *
+                poleFade,
+              -0.74,
+              0.74
+            );
+            const mouthVerticalShiftNorm = clamp(
+              mouthHeightDrive * (mouthWide * 0.11 + (mouthUpper - mouthLower) * 0.08),
+              -0.3,
+              0.3
+            );
+            const ySampleRaw = yn - localYShiftNorm - mouthVerticalShiftNorm;
+            const ySample = clamp(
+              Math.tanh(ySampleRaw * 1.12) / Math.max(1e-6, Math.tanh(1.12)),
+              -1,
+              1
+            );
+            const base = sampleProfile(dividerProfile, ySample) * R;
+            const eyeZone = gaussian(ySample, -0.33, 0.22);
+            const mouthZone = gaussian(ySample, 0.25, 0.24);
+            const mouthCoreS = gaussian(ySample, 0.24, 0.12);
+            const mouthWideS = gaussian(ySample, 0.24, 0.3);
+
+            const dominanceShift =
+              dominance * outerX * (0.58 + 0.09 * gaussian(ySample, 0, 0.5));
+            const liftShift = (state.whiteLift - state.blackLift) * ySample * envelope * 0.26 * R;
+            const localShift =
+              (state.whiteLocalShiftX * focusWhite - state.blackLocalShiftX * focusBlack) *
+              envelope *
+              0.22 *
+              R;
+            const expressionShift =
+              ((whiteDelta - blackDelta) * eyeZone * 0.1 -
+                (whiteDelta - blackDelta) * mouthZone * 0.08) *
+              R;
+            const mouthHorizontalShiftRaw =
+              (mouthWidthDrive * (0.14 * mouthWideS + 0.13 * mouthCoreS) +
+                mouthHeightDrive * 0.03 * mouthWideS) *
+              R;
+            const mouthShiftCap = outerX * (0.16 + 0.14 * mouthWideS);
+            const mouthHorizontalShift = clamp(
+              mouthHorizontalShiftRaw,
+              -mouthShiftCap,
+              mouthShiftCap
+            );
+
+            return base + dominanceShift + liftShift + localShift + expressionShift + mouthHorizontalShift;
+          };
+
+          let x = computeRawX(yNorm);
+
+          const edgePad = FACE_EDGE_PADDING_CSS * getCanvasScale();
+          const padded = Math.max(0, outerX - edgePad);
+          if (padded <= 1e-6) return 0;
+
+          // Nose wall "mass": when pushed into the rim, shift deformation upward and spread it
+          // instead of creating sharp clipped corners.
+          const wallRatio = Math.abs(x) / Math.max(1e-6, padded);
+          const pressureBase =
+            smoothstep(0.72, 0.995, wallRatio) * smoothstep(0.32, 0.95, Math.abs(dominance));
+          const sideSign = dominance >= 0 ? 1 : -1;
+          const pressureTowardActiveSide = x * sideSign > 0 ? 1 : 0.35;
+          const noseBand = clamp(
+            gaussian(yNorm, -0.02, 0.2) + gaussian(yNorm, 0.2, 0.22) * 0.7,
+            0,
+            1.35
+          );
+          const massBlend = clamp(pressureBase * pressureTowardActiveSide * noseBand, 0, 0.88);
+          if (massBlend > 1e-4) {
+            const yLiftNorm = 0.14 * massBlend;
+            const yMassNorm = clamp(yNorm - yLiftNorm, -1, 1);
+            const xMass = computeRawX(yMassNorm);
+            x = x * (1 - massBlend * 0.84) + xMass * (massBlend * 0.84);
+            x -= sideSign * massBlend * 0.035 * R;
+          }
+
+          // Keep upper lip expression behind the nose front so it doesn't spike past it.
+          const dominanceGate = smoothstep(0.22, 0.96, Math.abs(dominance));
+          const upperLipBand = clamp(
+            gaussian(yNorm, 0.14, 0.11) * 1.05 + gaussian(yNorm, 0.24, 0.16) * 0.42,
+            0,
+            1
+          );
+          const lipLeash = upperLipBand * dominanceGate;
+          if (lipLeash > 1e-4) {
+            const noseFrontSampleA = computeRawX(clamp(-0.06, -1, 1));
+            const noseFrontSampleB = computeRawX(clamp(0.02, -1, 1));
+            const noseFrontSampleC = computeRawX(clamp(0.1, -1, 1));
+            const noseFrontX =
+              sideSign > 0
+                ? Math.max(noseFrontSampleA, noseFrontSampleB, noseFrontSampleC)
+                : Math.min(noseFrontSampleA, noseFrontSampleB, noseFrontSampleC);
+            const lipAllowance = (0.045 + 0.032 * dominanceGate) * R;
+            const lipCap = noseFrontX + sideSign * lipAllowance;
+            const clampedX = sideSign > 0 ? Math.min(x, lipCap) : Math.max(x, lipCap);
+            x = x * (1 - lipLeash * 0.95) + clampedX * (lipLeash * 0.95);
+          }
+
+          // Mouth uses three anchors: upper lip, lower lip, and interior apex.
+          // The divider in the mouth band is blended toward that anchor curve and
+          // hard-limited so interior never extends beyond the lip edge.
+          const mouthBandGate =
+            smoothstep(0.08, 0.13, yNorm) * (1 - smoothstep(0.34, 0.39, yNorm));
+          if (mouthBandGate > 1e-4) {
+            const yUpper = 0.12;
+            const yLower = 0.34;
+            const activeMouthH = sideSign > 0 ? state.whiteMouthHeight : state.blackMouthHeight;
+            const apexBias = Math.tanh(activeMouthH * 0.34);
+            const yApex = clamp(0.23 - apexBias * 0.09, yUpper + 0.03, yLower - 0.03);
+
+            const xUpper = computeRawX(yUpper);
+            const xLower = computeRawX(yLower);
+            let xApex = computeRawX(yApex);
+
+            const lipEdge = sideSign > 0 ? Math.max(xUpper, xLower) : Math.min(xUpper, xLower);
+            const interiorInset = (0.016 + 0.012 * smoothstep(0.2, 0.95, Math.abs(dominance))) * R;
+            if (sideSign > 0) {
+              xApex = Math.min(xApex, lipEdge - interiorInset);
+            } else {
+              xApex = Math.max(xApex, lipEdge + interiorInset);
+            }
+
+            const s = clamp((yNorm - yUpper) / Math.max(1e-6, yLower - yUpper), 0, 1);
+            const a = clamp((yApex - yUpper) / Math.max(1e-6, yLower - yUpper), 0.06, 0.94);
+            let xAnchorCurve;
+            if (s <= a) {
+              const t = clamp(s / Math.max(1e-6, a), 0, 1);
+              const h = t * t * (3 - 2 * t);
+              xAnchorCurve = xUpper + (xApex - xUpper) * h;
+            } else {
+              const t = clamp((s - a) / Math.max(1e-6, 1 - a), 0, 1);
+              const h = t * t * (3 - 2 * t);
+              xAnchorCurve = xApex + (xLower - xApex) * h;
+            }
+
+            const curveBlend = mouthBandGate * smoothstep(0.12, 0.96, Math.abs(dominance));
+            x = x * (1 - curveBlend * 0.9) + xAnchorCurve * (curveBlend * 0.9);
+
+            // Lip boundary: no part of mouth band should outrun lip edge.
+            const lipAllowanceTight = 0.006 * R;
+            const lipCapTight = lipEdge + sideSign * lipAllowanceTight;
+            if (sideSign > 0) {
+              x = Math.min(x, lipCapTight);
+            } else {
+              x = Math.max(x, lipCapTight);
+            }
+          }
+
+          const hardLimit = outerX * 0.998;
+          if (hardLimit <= 1e-9) return 0;
+          x = clamp(x, -padded, padded);
+          return clamp(x, -hardLimit, hardLimit);
+        }
+
+        function smoothDividerPoints(points, passes = 3) {
+          if (!points || points.length < 5 || passes <= 0) return points;
+          let xs = points.map((p) => p.x);
+          const n = xs.length;
+
+          for (let pass = 0; pass < passes; pass += 1) {
+            const next = xs.slice();
+            for (let i = 2; i < n - 2; i += 1) {
+              next[i] = (xs[i - 2] + 4 * xs[i - 1] + 6 * xs[i] + 4 * xs[i + 1] + xs[i + 2]) / 16;
+            }
+            next[1] = (xs[0] + 2 * xs[1] + xs[2]) * 0.25;
+            next[n - 2] = (xs[n - 3] + 2 * xs[n - 2] + xs[n - 1]) * 0.25;
+            xs = next;
+          }
+
+          return points.map((p, i) => ({ x: xs[i], y: p.y }));
+        }
+
+        function relaxFeatureKinks(points, R, intensity = 1) {
+          if (!points || points.length < 5) return points;
+          let xs = points.map((p) => p.x);
+          const n = xs.length;
+          const level = clamp(intensity, 0, 1);
+
+          for (let pass = 0; pass < 2; pass += 1) {
+            const next = xs.slice();
+            for (let i = 2; i < n - 2; i += 1) {
+              const yNorm = points[i].y / Math.max(1e-6, R);
+              const zone = Math.max(
+                gaussian(yNorm, -0.02, 0.11),
+                gaussian(yNorm, 0.14, 0.13),
+                gaussian(yNorm, 0.24, 0.17)
+              );
+              if (zone < 0.08) continue;
+
+              const dPrev = xs[i] - xs[i - 1];
+              const dNext = xs[i + 1] - xs[i];
+              const cusp = dPrev * dNext < 0;
+              const curvatureN = Math.abs(xs[i + 1] - 2 * xs[i] + xs[i - 1]) / Math.max(1e-6, R);
+              const curvGate = smoothstep(0.014, 0.062, curvatureN);
+              const blend =
+                zone * (cusp ? 0.72 : 0.44) * curvGate * (0.7 + 0.3 * level);
+              if (blend <= 1e-4) continue;
+
+              const localAvg = (xs[i - 1] + 2 * xs[i] + xs[i + 1]) * 0.25;
+              next[i] = xs[i] * (1 - blend) + localAvg * blend;
+            }
+            xs = next;
+          }
+
+          return points.map((p, i) => ({ x: xs[i], y: p.y }));
+        }
+
+        function limitDividerStep(points, R, maxStepNorm = 0.022) {
+          if (!points || points.length < 3) return points;
+          const maxStep = Math.max(1e-4, Math.abs(R) * maxStepNorm);
+          const xs = points.map((p) => p.x);
+          const n = xs.length;
+
+          for (let i = 1; i < n; i += 1) {
+            xs[i] = clamp(xs[i], xs[i - 1] - maxStep, xs[i - 1] + maxStep);
+          }
+          for (let i = n - 2; i >= 0; i -= 1) {
+            xs[i] = clamp(xs[i], xs[i + 1] - maxStep, xs[i + 1] + maxStep);
+          }
+
+          return points.map((p, i) => ({ x: xs[i], y: p.y }));
+        }
+
+        function buildDivider(R) {
+          const steps = 760;
+          const points = [];
+          for (let i = 0; i <= steps; i += 1) {
+            const y = -R + (2 * R * i) / steps;
+            points.push({ x: dividerXAtY(y, R), y });
+          }
+
+          const deform = getGlobalDeformAmount();
+          const mouthEnergy = clamp(
+            Math.max(
+              Math.abs(state.whiteMouthWidth),
+              Math.abs(state.blackMouthWidth),
+              Math.abs(state.whiteMouthHeight),
+              Math.abs(state.blackMouthHeight)
+            ) / 4.6,
+            0,
+            1
+          );
+          const preStep = 0.028 - mouthEnergy * 0.01;
+          const postStep = 0.02 - mouthEnergy * 0.008;
+          const smoothPasses = (deform < 0.22 ? 4 : 5) + (mouthEnergy > 0.28 ? 1 : 0);
+          const tailPasses = mouthEnergy > 0.42 ? 2 : 1;
+
+          const pre = limitDividerStep(points, R, preStep);
+          const smoothed = smoothDividerPoints(pre, smoothPasses);
+          const post = limitDividerStep(smoothed, R, postStep);
+          const relaxed = relaxFeatureKinks(post, R, mouthEnergy);
+          return smoothDividerPoints(relaxed, tailPasses);
+        }
+
+        function dividerXFromPointsAtY(points, y, R) {
+          if (!points || points.length < 2) return dividerXAtY(y, R);
+          if (y <= -R) return points[0].x;
+          if (y >= R) return points[points.length - 1].x;
+
+          const normalized = (y + R) / (2 * R);
+          const t = normalized * (points.length - 1);
+          const i0 = Math.floor(t);
+          const i1 = Math.min(points.length - 1, i0 + 1);
+          const localT = t - i0;
+          const p0 = points[i0];
+          const p1 = points[i1];
+          return p0.x + (p1.x - p0.x) * localT;
+        }
+
+        function dividerSlopeFromPointsAtY(points, y, R) {
+          const step = (2 * R) / Math.max(32, points.length - 1);
+          const y0 = clamp(y - step, -R, R);
+          const y1 = clamp(y + step, -R, R);
+          const x0 = dividerXFromPointsAtY(points, y0, R);
+          const x1 = dividerXFromPointsAtY(points, y1, R);
+          return (x1 - x0) / Math.max(1e-6, y1 - y0);
+        }
+
+        function dividerNormalDistanceFromPoints(x, y, R, points) {
+          const dx = x - dividerXFromPointsAtY(points, y, R);
+          const slope = dividerSlopeFromPointsAtY(points, y, R);
+          return Math.abs(dx) / Math.sqrt(1 + slope * slope);
+        }
+
+        function isWhiteAt(x, y, R, dividerPoints) {
+          return x <= dividerXFromPointsAtY(dividerPoints, y, R);
+        }
+
+        function easeStateTowardTarget() {
+          let moving = false;
+          for (let i = 0; i < STATE_KEYS.length; i += 1) {
+            const key = STATE_KEYS[i];
+            const current = state[key];
+            const target = stateTarget[key];
+            const delta = target - current;
+            if (Math.abs(delta) <= 1e-4) {
+              state[key] = target;
+              continue;
+            }
+            const follow = drag.active ? 0.3 : 0.2;
+            state[key] = current + delta * follow;
+            if (Math.abs(target - state[key]) > 1e-4) moving = true;
+          }
+          return moving;
+        }
+
+        function appendSmoothDivider(points) {
+          if (!points || points.length < 2) return;
+          ctx.moveTo(points[0].x, points[0].y);
+          for (let i = 1; i < points.length - 1; i += 1) {
+            const curr = points[i];
+            const next = points[i + 1];
+            const midX = (curr.x + next.x) * 0.5;
+            const midY = (curr.y + next.y) * 0.5;
+            ctx.quadraticCurveTo(curr.x, curr.y, midX, midY);
+          }
+          const last = points[points.length - 1];
+          ctx.lineTo(last.x, last.y);
+        }
+
+        function traceSmoothDivider(points) {
+          ctx.beginPath();
+          appendSmoothDivider(points);
+        }
+
+        function appendBlackRegionPath(points, R) {
+          appendSmoothDivider(points);
+          const arcSteps = 260;
+          for (let i = 0; i <= arcSteps; i += 1) {
+            const t = i / arcSteps;
+            const theta = Math.PI * 0.5 - Math.PI * t;
+            ctx.lineTo(R * Math.cos(theta), R * Math.sin(theta));
+          }
+          ctx.closePath();
+        }
+
+        function traceBlackRegionPath(points, R) {
+          ctx.beginPath();
+          appendBlackRegionPath(points, R);
+        }
+
+        function clipHostRegion(side, geometryState) {
+          if (side === "white") {
+            ctx.beginPath();
+            ctx.arc(0, 0, geometryState.R, 0, TAU);
+            appendBlackRegionPath(geometryState.dividerPoints, geometryState.R);
+            ctx.clip("evenodd");
+          } else {
+            traceBlackRegionPath(geometryState.dividerPoints, geometryState.R);
+            ctx.clip();
+          }
+        }
+
+        function hostSpanAtY(y, R, side, dividerPoints, pad) {
+          const ySafe = clamp(y, -R + pad, R - pad);
+          const outer = Math.max(0, Math.sqrt(Math.max(0, R * R - ySafe * ySafe)) - pad);
+          const divider = clamp(dividerXFromPointsAtY(dividerPoints, ySafe, R), -outer, outer);
+
+          if (side === "white") {
+            return {
+              y: ySafe,
+              divider,
+              minX: -outer,
+              maxX: divider - pad,
+            };
+          }
+
+          return {
+            y: ySafe,
+            divider,
+            minX: divider + pad,
+            maxX: outer,
+          };
+        }
+
+        function constrainPointToHost(x, y, R, side, dividerPoints, pad) {
+          const span = hostSpanAtY(y, R, side, dividerPoints, pad);
+          if (span.maxX < span.minX) {
+            return { x: (span.minX + span.maxX) * 0.5, y: span.y };
+          }
+          return {
+            x: clamp(x, span.minX, span.maxX),
+            y: span.y,
+          };
+        }
+
+        function isInsideHost(x, y, R, isTop, dividerPoints) {
+          if (!isInsideCircle(x, y, R)) return false;
+          const white = isWhiteAt(x, y, R, dividerPoints);
+          return isTop ? white : !white;
+        }
+
+        function rayBoundaryDistance(cx, cy, dirX, dirY, R, isTop, dividerPoints) {
+          const cDot = cx * dirX + cy * dirY;
+          const cSq = cx * cx + cy * cy;
+          const disc = cDot * cDot + (R * R - cSq);
+          if (disc <= 0) return 0;
+          const outerT = -cDot + Math.sqrt(disc);
+          let lo = 0;
+          let hi = Math.max(1e-4, outerT + 1);
+
+          for (let i = 0; i < 14; i += 1) {
+            const mid = (lo + hi) * 0.5;
+            const px = cx + dirX * mid;
+            const py = cy + dirY * mid;
+            if (isInsideHost(px, py, R, isTop, dividerPoints)) {
+              lo = mid;
+            } else {
+              hi = mid;
+            }
+          }
+          return lo;
+        }
+
+        function getEyeRoomAt(x, y, R, isTop, padding, dividerPoints) {
+          if (!isInsideCircle(x, y, R)) return 0;
+          const white = isWhiteAt(x, y, R, dividerPoints);
+          if ((isTop && !white) || (!isTop && white)) return 0;
+          const dOuter = R - Math.hypot(x, y);
+          const dDivider = dividerNormalDistanceFromPoints(x, y, R, dividerPoints);
+          const coarseRoom = Math.max(0, Math.min(dOuter, dDivider) - padding);
+
+          const raySamples = 20;
+          let nearestEdge = Infinity;
+          for (let i = 0; i < raySamples; i += 1) {
+            const angle = (i / raySamples) * TAU;
+            const dirX = Math.cos(angle);
+            const dirY = Math.sin(angle);
+            const boundaryDist = rayBoundaryDistance(x, y, dirX, dirY, R, isTop, dividerPoints);
+            nearestEdge = Math.min(nearestEdge, boundaryDist);
+          }
+          const sampledRoom = Math.max(0, nearestEdge - padding);
+          return coarseRoom * 0.2 + sampledRoom * 0.8;
+        }
+
+        function constrainEyeToBlob(targetX, targetY, R, r, isTop, padding, dividerPoints) {
+          const safePadding = padding;
+          const safeOuterR = Math.max(0, R - (r + safePadding));
+          const steps = 260;
+          let best = null;
+
+          for (let i = 0; i <= steps; i += 1) {
+            const y = -safeOuterR + (2 * safeOuterR * i) / steps;
+            const outerX = Math.sqrt(Math.max(0, safeOuterR * safeOuterR - y * y));
+            const dividerX = dividerXFromPointsAtY(dividerPoints, y, R);
+            const wall = r + safePadding;
+            let left = -outerX;
+            let right = outerX;
+            if (isTop) {
+              right = Math.min(right, dividerX - wall);
+            } else {
+              left = Math.max(left, dividerX + wall);
+            }
+            if (right < left) continue;
+
+            const x = clamp(targetX, left, right);
+            const distSq = (x - targetX) * (x - targetX) + (y - targetY) * (y - targetY);
+            if (!best || distSq < best.distSq) {
+              best = { x, y, distSq };
+            }
+          }
+
+          if (!best) return null;
+          return { x: best.x, y: best.y };
+        }
+
+        function getEyeFeatureSafeY(y, isTop, R) {
+          const sideFocus = clamp(isTop ? state.whiteFocusY : state.blackFocusY, -1, 1);
+          const sideLift = isTop ? state.whiteLift : state.blackLift;
+          const sideLocalY = isTop ? state.whiteLocalShiftY : state.blackLocalShiftY;
+          const sideMouthH = isTop ? state.whiteMouthHeight : state.blackMouthHeight;
+          const anchorY = isTop ? EYE_LOAD_TARGETS.top.yNorm : EYE_LOAD_TARGETS.bottom.yNorm;
+          const focusDrift = sideFocus - anchorY;
+          const dynamicDrift =
+            0.014 * focusDrift + 0.008 * sideLift + 0.006 * sideLocalY + 0.002 * sideMouthH;
+
+          if (isTop) {
+            const maxY = clamp((-0.34 + dynamicDrift) * R, -0.82 * R, -0.22 * R);
+            return Math.min(y, maxY);
+          }
+
+          const minY = clamp((0.34 + dynamicDrift) * R, 0.22 * R, 0.82 * R);
+          return Math.max(y, minY);
+        }
+
+        function fitEyeInsideBlob(dot, R, isTop, padding, dividerPoints, sideVisibleRatio = 1) {
+          const canHide = sideVisibleRatio <= EYE_HIDE_AREA_THRESHOLD;
+          const hiddenMinEyePx = Math.max(0.08, 0.16 * getCanvasScale());
+          const visibleMinEyePx = Math.max(R * 0.014, 0.9 * getCanvasScale());
+          const minEyePx = canHide ? hiddenMinEyePx : visibleMinEyePx;
+          const targetYSafe = getEyeFeatureSafeY(dot.y, isTop, R);
+          let radius = Math.max(minEyePx, dot.r);
+          let point = constrainEyeToBlob(dot.x, targetYSafe, R, radius, isTop, padding, dividerPoints);
+
+          if (!point && !canHide) {
+            const spanSafe = hostSpanAtY(targetYSafe, R, isTop ? "white" : "black", dividerPoints, padding);
+            const spanCenterX = (spanSafe.minX + spanSafe.maxX) * 0.5;
+            point = constrainEyeToBlob(spanCenterX, targetYSafe, R, radius, isTop, padding, dividerPoints);
+          }
+
+          for (let i = 0; i < 8 && !point; i += 1) {
+            const nextRadius = canHide ? radius * 0.84 : Math.max(minEyePx, radius * 0.9);
+            if (Math.abs(nextRadius - radius) <= 1e-4) break;
+            radius = nextRadius;
+            point = constrainEyeToBlob(dot.x, targetYSafe, R, radius, isTop, padding, dividerPoints);
+          }
+
+          if (!point) {
+            const fallbackY = getEyeFeatureSafeY(isTop ? -0.5 * R : 0.5 * R, isTop, R);
+            const fallbackX = dividerXFromPointsAtY(dividerPoints, 0, R);
+            radius = Math.max(minEyePx, Math.min(radius, R * 0.035));
+            point = constrainEyeToBlob(
+              fallbackX,
+              fallbackY,
+              R,
+              radius,
+              isTop,
+              padding,
+              dividerPoints
+            );
+          }
+
+          if (!point && canHide) {
+            radius = Math.max(hiddenMinEyePx * 0.5, 0.02);
+            const fallbackY = getEyeFeatureSafeY(isTop ? -0.5 * R : 0.5 * R, isTop, R);
+            const fallbackX = dividerXFromPointsAtY(dividerPoints, fallbackY, R);
+            point = constrainEyeToBlob(
+              fallbackX,
+              fallbackY,
+              R,
+              radius,
+              isTop,
+              padding,
+              dividerPoints
+            );
+          }
+
+          if (!point) {
+            point = { x: dot.x, y: targetYSafe };
+          }
+
+          return { x: point.x, y: getEyeFeatureSafeY(point.y, isTop, R), r: radius };
+        }
+
+        function stabilizeEyeCenter(targetDot, key, R, isTop, padding, dividerPoints, sideVisibleRatio = 1) {
+          const memory = eyeMemory[key];
+          const fittedTarget = fitEyeInsideBlob(
+            targetDot,
+            R,
+            isTop,
+            padding,
+            dividerPoints,
+            sideVisibleRatio
+          );
+
+          if (!memory) {
+            eyeMemory[key] = { x: fittedTarget.x, y: fittedTarget.y, r: fittedTarget.r };
+            return fittedTarget;
+          }
+
+          const distN =
+            Math.hypot(fittedTarget.x - memory.x, fittedTarget.y - memory.y) / Math.max(1e-6, R);
+          const follow = clamp(0.18 + distN * 0.32, 0.18, 0.44);
+          const rFollow = 0.3;
+
+          memory.x += (fittedTarget.x - memory.x) * follow;
+          memory.y += (fittedTarget.y - memory.y) * follow;
+          if (typeof memory.r !== "number") {
+            memory.r = fittedTarget.r;
+          }
+          memory.r += (fittedTarget.r - memory.r) * rFollow;
+
+          const fittedMemory = fitEyeInsideBlob(
+            { x: memory.x, y: memory.y, r: memory.r },
+            R,
+            isTop,
+            padding,
+            dividerPoints,
+            sideVisibleRatio
+          );
+          memory.x = fittedMemory.x;
+          memory.y = fittedMemory.y;
+          memory.r = fittedMemory.r;
+
+          return { x: memory.x, y: memory.y, r: memory.r };
+        }
+
+        function findEyeAuto(R, region, padding, dividerPoints) {
+          const isTop = region === "top";
+          const key = isTop ? "top" : "bottom";
+          const side = isTop ? "white" : "black";
+          const anchor = EYE_LOAD_TARGETS[key];
+          const sideState = getSideState(side);
+          const dominance = clamp(state.whitePush - state.blackPush, -1, 1);
+
+          // Eye is a stronger control anchor: it should follow deformation clearly.
+          const baseY = anchor.yNorm * R;
+          const outwardBiasY = (isTop ? -1 : 1) * Math.abs(dominance) * 0.15 * R;
+          const liftBiasY = sideState.lift * 0.11 * R;
+          const focusBiasY = (clamp(sideState.focusY, -1, 1) - anchor.yNorm) * 0.22 * R;
+          const localYBias = sideState.localShiftY * 0.12 * R;
+          const preferredYRaw = clamp(
+            baseY + outwardBiasY + liftBiasY + focusBiasY + localYBias,
+            isTop ? -0.95 * R : 0.16 * R,
+            isTop ? -0.16 * R : 0.95 * R
+          );
+          const preferredY = getEyeFeatureSafeY(preferredYRaw, isTop, R);
+
+          const span = hostSpanAtY(preferredY, R, side, dividerPoints, padding);
+          const outerAtY = isTop ? span.minX : span.maxX;
+          const dividerAtY = span.divider;
+
+          // Preserve relative depth from divider->outer rim using neutral layout as baseline.
+          const neutralOuterNorm = Math.sqrt(Math.max(1e-6, 1 - anchor.yNorm * anchor.yNorm));
+          const neutralDividerNorm = sampleProfile(dividerProfile, anchor.yNorm);
+          let depth;
+          if (isTop) {
+            depth =
+              (anchor.xNorm - neutralDividerNorm) /
+              Math.max(1e-6, -neutralOuterNorm - neutralDividerNorm);
+          } else {
+            depth =
+              (anchor.xNorm - neutralDividerNorm) /
+              Math.max(1e-6, neutralOuterNorm - neutralDividerNorm);
+          }
+          depth = clamp(depth, 0.14, 0.9);
+
+          const localBias = sideState.localShiftX * 0.035;
+          const depthWithBias = clamp(depth + (isTop ? localBias : -localBias), 0.14, 0.9);
+          const xFromDepth = dividerAtY + (outerAtY - dividerAtY) * depthWithBias;
+          const preferredX = clamp(xFromDepth, span.minX, span.maxX);
+
+          const baseRadius = R * EYE_ANCHORS[key].radiusScale;
+          const room = getEyeRoomAt(preferredX, preferredY, R, isTop, padding, dividerPoints);
+          const maxAllowed = Math.min(room * 0.92, R * 0.22);
+          const minAllowed = Math.min(R * 0.03, maxAllowed);
+
+          return {
+            x: preferredX,
+            y: preferredY,
+            r: maxAllowed > 0 ? clamp(baseRadius, minAllowed, maxAllowed) : Math.max(0.35, baseRadius),
+          };
+        }
+
+        function getSideState(side) {
+          if (side === "white") {
+            return {
+              push: (state.whitePush - 0.5) * 2,
+              lift: state.whiteLift,
+              localShiftX: state.whiteLocalShiftX,
+              localShiftY: state.whiteLocalShiftY,
+              focusY: state.whiteFocusY,
+            };
+          }
+          return {
+            push: (state.blackPush - 0.5) * 2,
+            lift: state.blackLift,
+            localShiftX: state.blackLocalShiftX,
+            localShiftY: state.blackLocalShiftY,
+            focusY: state.blackFocusY,
+          };
+        }
+
+        function getFeatureWarpOffset(u, v, side, R) {
+          const s = getSideState(side);
+          const focus = gaussian(v, clamp(s.focusY, -1, 1), 0.35);
+          const eye = gaussian(v, -0.52, 0.16);
+          const nose = gaussian(v, -0.03, 0.16);
+          const mouth = gaussian(v, 0.28, 0.2);
+          const center = gaussian(v, 0.02, 0.18);
+          const edge = clamp(1 - u, 0, 1);
+
+          const dominance = clamp(state.whitePush - state.blackPush, -1, 1);
+          const sideDominance = side === "white" ? dominance : -dominance;
+
+          let dx =
+            (sideDominance * (0.028 + edge * 0.02) +
+              s.localShiftX * focus * 0.08 +
+              s.push * center * 0.04 +
+              s.lift * nose * 0.018) *
+            R;
+
+          let dy =
+            (s.lift * (0.07 + edge * 0.05) +
+              s.localShiftX * center * 0.02 +
+              s.localShiftY * focus * 0.07 +
+              s.push * (mouth * 0.018 - eye * 0.014)) *
+            R;
+
+          const maxMag = 0.15 * R;
+          const mag = Math.hypot(dx, dy);
+          if (mag > maxMag && mag > 1e-6) {
+            const scale = maxMag / mag;
+            dx *= scale;
+            dy *= scale;
+          }
+
+          return { x: dx, y: dy };
+        }
+
+        function mapUVPoint(point, side, geometryState) {
+          const u = clamp(point.u, 0.001, 0.999);
+          const v = clamp(point.v, -0.98, 0.98);
+
+          const y0 = v * geometryState.R;
+          const span = hostSpanAtY(
+            y0,
+            geometryState.R,
+            side,
+            geometryState.dividerPoints,
+            geometryState.featurePad
+          );
+
+          const outer = side === "white" ? span.minX : span.maxX;
+          const x0 = span.divider + (outer - span.divider) * u;
+
+          const warp = getFeatureWarpOffset(u, v, side, geometryState.R);
+          const x = x0 + warp.x;
+          const y = span.y + warp.y;
+
+          return constrainPointToHost(
+            x,
+            y,
+            geometryState.R,
+            side,
+            geometryState.dividerPoints,
+            geometryState.featurePad
+          );
+        }
+
+        function sampleCubicUV(p0, p1, p2, p3, steps) {
+          const points = [];
+          for (let i = 0; i <= steps; i += 1) {
+            const t = i / steps;
+            const inv = 1 - t;
+            points.push({
+              u:
+                inv * inv * inv * p0.u +
+                3 * inv * inv * t * p1.u +
+                3 * inv * t * t * p2.u +
+                t * t * t * p3.u,
+              v:
+                inv * inv * inv * p0.v +
+                3 * inv * inv * t * p1.v +
+                3 * inv * t * t * p2.v +
+                t * t * t * p3.v,
+            });
+          }
+          return points;
+        }
+
+        function sampleEllipseUV(cu, cv, ru, rv, steps) {
+          const points = [];
+          for (let i = 0; i < steps; i += 1) {
+            const t = (i / steps) * TAU;
+            points.push({
+              u: cu + Math.cos(t) * ru,
+              v: cv + Math.sin(t) * rv,
+            });
+          }
+          return points;
+        }
+
+        function sampleCubicNorm(p0, p1, p2, p3, steps) {
+          const points = [];
+          for (let i = 0; i <= steps; i += 1) {
+            const t = i / steps;
+            const inv = 1 - t;
+            points.push({
+              x:
+                inv * inv * inv * p0.x +
+                3 * inv * inv * t * p1.x +
+                3 * inv * t * t * p2.x +
+                t * t * t * p3.x,
+              y:
+                inv * inv * inv * p0.y +
+                3 * inv * inv * t * p1.y +
+                3 * inv * t * t * p2.y +
+                t * t * t * p3.y,
+            });
+          }
+          return points;
+        }
+
+        function sampleEllipseNorm(cx, cy, rx, ry, steps) {
+          const points = [];
+          for (let i = 0; i < steps; i += 1) {
+            const t = (i / steps) * TAU;
+            points.push({
+              x: cx + Math.cos(t) * rx,
+              y: cy + Math.sin(t) * ry,
+            });
+          }
+          return points;
+        }
+
+        function smoothPoints(points, passes, closed) {
+          if (!points || points.length < 3 || passes <= 0) return points;
+          let current = points.map((p) => ({ x: p.x, y: p.y }));
+          const n = current.length;
+
+          for (let pass = 0; pass < passes; pass += 1) {
+            const next = new Array(n);
+            for (let i = 0; i < n; i += 1) {
+              if (!closed && (i === 0 || i === n - 1)) {
+                next[i] = { x: current[i].x, y: current[i].y };
+                continue;
+              }
+              const prev = current[(i - 1 + n) % n];
+              const curr = current[i];
+              const nxt = current[(i + 1) % n];
+              next[i] = {
+                x: (prev.x + 2 * curr.x + nxt.x) * 0.25,
+                y: (prev.y + 2 * curr.y + nxt.y) * 0.25,
+              };
+            }
+            current = next;
+          }
+
+          return current;
+        }
+
+        function traceSmoothPolyline(points, closed) {
+          if (!points || points.length < 2) return;
+
+          if (closed) {
+            const n = points.length;
+            const start = {
+              x: (points[n - 1].x + points[0].x) * 0.5,
+              y: (points[n - 1].y + points[0].y) * 0.5,
+            };
+            ctx.beginPath();
+            ctx.moveTo(start.x, start.y);
+            for (let i = 0; i < n; i += 1) {
+              const curr = points[i];
+              const next = points[(i + 1) % n];
+              const mid = { x: (curr.x + next.x) * 0.5, y: (curr.y + next.y) * 0.5 };
+              ctx.quadraticCurveTo(curr.x, curr.y, mid.x, mid.y);
+            }
+            ctx.closePath();
+            return;
+          }
+
+          ctx.beginPath();
+          ctx.moveTo(points[0].x, points[0].y);
+          for (let i = 1; i < points.length - 1; i += 1) {
+            const curr = points[i];
+            const next = points[i + 1];
+            const mid = { x: (curr.x + next.x) * 0.5, y: (curr.y + next.y) * 0.5 };
+            ctx.quadraticCurveTo(curr.x, curr.y, mid.x, mid.y);
+          }
+          const last = points[points.length - 1];
+          ctx.lineTo(last.x, last.y);
+        }
+
+        function getEyeBridgeRotation(key, eye, geometryState) {
+          const R = geometryState.R;
+          const isTop = key === "top";
+          const probeY = clamp(
+            eye.y + (isTop ? 0.24 : -0.24) * R,
+            -0.36 * R,
+            0.36 * R
+          );
+          const slope = dividerSlopeFromPointsAtY(geometryState.dividerPoints, probeY, R);
+          const bridgeAngle = Math.atan2(1, slope);
+          // Eye paths are authored mostly vertical; rotate by delta from vertical.
+          return clamp(bridgeAngle - Math.PI * 0.5, -0.75, 0.75);
+        }
+
+        function drawSourceSvgFeatures(geometryState, lineWidth) {
+          if (!FACE_SOURCE_PATHS) return;
+
+          const R = geometryState.R;
+          const symbolScale = (2 * R) / FACE_SVG_VIEWBOX;
+
+          const drawEyePathAtDot = (key, path, hostSide, fillColor) => {
+            const dot = key === "top" ? geometryState.topEye : geometryState.bottomEye;
+            if (!dot) return;
+
+            const anchor = EYE_ANCHORS[key];
+            const baseX = anchor.xNorm * R;
+            const baseY = anchor.yNorm * R;
+            const baseRadius = Math.max(R * anchor.radiusScale, 1.8 * getCanvasScale());
+            const eyeScale = clamp(dot.r / Math.max(1e-6, baseRadius), 0.02, 1.3);
+            const sideVisibleRatio =
+              key === "top" ? geometryState.topVisibleRatio : geometryState.bottomVisibleRatio;
+            const areaVisibility = smoothstep(0.02, EYE_HIDE_AREA_THRESHOLD, sideVisibleRatio);
+            const radiusVisibility =
+              sideVisibleRatio <= EYE_HIDE_AREA_THRESHOLD
+                ? smoothstep(0.004 * R, 0.03 * R, dot.r)
+                : 1;
+            const visibility = areaVisibility * radiusVisibility;
+            if (visibility <= 0.02) return;
+
+            const anchorSvgX = ((anchor.xNorm + 1) * 0.5) * FACE_SVG_VIEWBOX;
+            const anchorSvgY = ((anchor.yNorm + 1) * 0.5) * FACE_SVG_VIEWBOX;
+            const offsetX = dot.x - baseX;
+            const offsetY = dot.y - baseY;
+            const eyeRotation = getEyeBridgeRotation(key, dot, geometryState);
+
+            ctx.save();
+            clipHostRegion(hostSide, geometryState);
+            ctx.translate(offsetX, offsetY);
+            ctx.scale(symbolScale, symbolScale);
+            ctx.translate(-FACE_SVG_VIEWBOX * 0.5, -FACE_SVG_VIEWBOX * 0.5);
+            ctx.translate(anchorSvgX, anchorSvgY);
+            ctx.rotate(eyeRotation);
+            ctx.scale(eyeScale, eyeScale);
+            ctx.translate(-anchorSvgX, -anchorSvgY);
+
+            ctx.fillStyle = fillColor;
+            ctx.globalAlpha *= visibility;
+            ctx.fill(path);
+            if (!LOOK_TEST.enabled || LOOK_TEST.drawEyeStroke) {
+              ctx.strokeStyle = COLORS.line;
+              ctx.lineWidth = lineWidth / Math.max(1e-6, symbolScale * eyeScale);
+              ctx.lineJoin = "round";
+              ctx.lineCap = "round";
+              ctx.stroke(path);
+            }
+            ctx.restore();
+          };
+
+          drawEyePathAtDot("top", FACE_SOURCE_PATHS.eyeLeft, "white", COLORS.black);
+          drawEyePathAtDot("bottom", FACE_SOURCE_PATHS.shared, "black", COLORS.white);
+        }
+
+        function geometry() {
+          const R = getRadius();
+          const dividerPoints = buildDivider(R);
+          const featurePad = FEATURE_PADDING_CSS * getCanvasScale();
+          const topVisibleRatio = getPositiveRatioFromGeometry({ R, dividerPoints });
+          const bottomVisibleRatio = 1 - topVisibleRatio;
+
+          const topAuto = findEyeAuto(
+            R,
+            "top",
+            featurePad,
+            dividerPoints
+          );
+          const bottomAuto = findEyeAuto(
+            R,
+            "bottom",
+            featurePad,
+            dividerPoints
+          );
+
+          const topPlaced = constrainEyeToBlob(
+            topAuto.x,
+            topAuto.y,
+            R,
+            topAuto.r,
+            true,
+            featurePad,
+            dividerPoints
+          );
+          const bottomPlaced = constrainEyeToBlob(
+            bottomAuto.x,
+            bottomAuto.y,
+            R,
+            bottomAuto.r,
+            false,
+            featurePad,
+            dividerPoints
+          );
+
+          let topTarget = topPlaced
+            ? { x: topPlaced.x, y: topPlaced.y, r: topAuto.r }
+            : { x: topAuto.x, y: topAuto.y, r: topAuto.r };
+          let bottomTarget = bottomPlaced
+            ? { x: bottomPlaced.x, y: bottomPlaced.y, r: bottomAuto.r }
+            : { x: bottomAuto.x, y: bottomAuto.y, r: bottomAuto.r };
+
+          // Load-layout correction only: blend eyes to desired neutral rest positions.
+          const deformN = getGlobalDeformAmount();
+          if (deformN < EYE_LOAD_BLEND_DEFORM) {
+            const neutralT = clamp(1 - deformN / EYE_LOAD_BLEND_DEFORM, 0, 1);
+            const topNeutral = constrainEyeToBlob(
+              EYE_LOAD_TARGETS.top.xNorm * R,
+              EYE_LOAD_TARGETS.top.yNorm * R,
+              R,
+              topTarget.r,
+              true,
+              featurePad,
+              dividerPoints
+            );
+            const bottomNeutral = constrainEyeToBlob(
+              EYE_LOAD_TARGETS.bottom.xNorm * R,
+              EYE_LOAD_TARGETS.bottom.yNorm * R,
+              R,
+              bottomTarget.r,
+              false,
+              featurePad,
+              dividerPoints
+            );
+            if (topNeutral) {
+              topTarget.x = topTarget.x * (1 - neutralT) + topNeutral.x * neutralT;
+              topTarget.y = topTarget.y * (1 - neutralT) + topNeutral.y * neutralT;
+            }
+            if (bottomNeutral) {
+              bottomTarget.x = bottomTarget.x * (1 - neutralT) + bottomNeutral.x * neutralT;
+              bottomTarget.y = bottomTarget.y * (1 - neutralT) + bottomNeutral.y * neutralT;
+            }
+          }
+
+          const topRoom = getEyeRoomAt(topTarget.x, topTarget.y, R, true, featurePad, dividerPoints);
+          const bottomRoom = getEyeRoomAt(
+            bottomTarget.x,
+            bottomTarget.y,
+            R,
+            false,
+            featurePad,
+            dividerPoints
+          );
+
+          const topBaseR = R * EYE_ANCHORS.top.radiusScale;
+          const bottomBaseR = R * EYE_ANCHORS.bottom.radiusScale;
+          if (topVisibleRatio > EYE_HIDE_AREA_THRESHOLD) {
+            topTarget.r = clamp(topBaseR, R * 0.014, R * 0.26);
+          } else {
+            const topMax = Math.min(topRoom * 0.94, R * 0.26);
+            topTarget.r =
+              topMax > 0
+                ? clamp(topBaseR, Math.min(R * 0.0018, topMax), topMax)
+                : Math.max(0.06, R * 0.0014);
+          }
+          if (bottomVisibleRatio > EYE_HIDE_AREA_THRESHOLD) {
+            bottomTarget.r = clamp(bottomBaseR, R * 0.014, R * 0.26);
+          } else {
+            const bottomMax = Math.min(bottomRoom * 0.94, R * 0.26);
+            bottomTarget.r =
+              bottomMax > 0
+                ? clamp(bottomBaseR, Math.min(R * 0.0018, bottomMax), bottomMax)
+                : Math.max(0.06, R * 0.0014);
+          }
+
+          topTarget = fitEyeInsideBlob(
+            topTarget,
+            R,
+            true,
+            featurePad,
+            dividerPoints,
+            topVisibleRatio
+          );
+          bottomTarget = fitEyeInsideBlob(
+            bottomTarget,
+            R,
+            false,
+            featurePad,
+            dividerPoints,
+            bottomVisibleRatio
+          );
+
+          const topEye = stabilizeEyeCenter(
+            topTarget,
+            "top",
+            R,
+            true,
+            featurePad,
+            dividerPoints,
+            topVisibleRatio
+          );
+          const bottomEye = stabilizeEyeCenter(
+            bottomTarget,
+            "bottom",
+            R,
+            false,
+            featurePad,
+            dividerPoints,
+            bottomVisibleRatio
+          );
+
+          return {
+            R,
+            dividerPoints,
+            featurePad,
+            topEye,
+            bottomEye,
+            topVisibleRatio,
+            bottomVisibleRatio,
+          };
+        }
+
+        function draw() {
+          resizeCanvasToDisplaySize();
+          const stillEasing = easeStateTowardTarget();
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          const cx = canvas.width * 0.5;
+          const cy = canvas.height * 0.5;
+          const g = geometry();
+          updateBalanceMeter(g);
+
+          const lineWidth = Math.max(2, OUTLINE_WIDTH_CSS * getCanvasScale());
+          const outerLineWidth = lineWidth * OUTER_RING_WEIGHT;
+
+          ctx.save();
+          ctx.shadowColor = "rgba(0,0,0,0.26)";
+          ctx.shadowBlur = Math.max(10, g.R * 0.08);
+          ctx.shadowOffsetY = Math.max(6, g.R * 0.03);
+          ctx.beginPath();
+          ctx.arc(cx, cy, g.R, 0, TAU);
+          ctx.fillStyle = "rgba(0,0,0,0)";
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(viewRotation.current);
+          ctx.beginPath();
+          ctx.arc(0, 0, g.R, 0, TAU);
+          ctx.clip();
+
+          ctx.fillStyle = COLORS.white;
+          ctx.beginPath();
+          ctx.arc(0, 0, g.R, 0, TAU);
+          ctx.fill();
+
+          ctx.fillStyle = COLORS.black;
+          traceBlackRegionPath(g.dividerPoints, g.R);
+          ctx.fill();
+
+          if (!LOOK_TEST.enabled || LOOK_TEST.drawDividerStroke) {
+            ctx.strokeStyle = COLORS.line;
+            ctx.lineWidth = lineWidth;
+            traceSmoothDivider(g.dividerPoints);
+            ctx.stroke();
+          }
+
+          drawSourceSvgFeatures(g, lineWidth);
+
+          ctx.restore();
+
+          if (!LOOK_TEST.enabled || LOOK_TEST.drawOuterStroke) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, g.R, 0, TAU);
+            ctx.lineWidth = outerLineWidth;
+            ctx.strokeStyle = COLORS.line;
+            ctx.stroke();
+          }
+
+          if (stillEasing) requestDraw();
+        }
+
+        function buildSnapshotCanvas(size = 1800) {
+          draw();
+          renderDateStamps();
+
+          const snapshot = document.createElement("canvas");
+          snapshot.width = size;
+          snapshot.height = size;
+          const snapshotCtx = snapshot.getContext("2d", { alpha: false });
+
+          snapshotCtx.fillStyle = COLORS.bg;
+          snapshotCtx.fillRect(0, 0, size, size);
+
+          const symbolFrame = size * 0.8;
+          const symbolX = (size - symbolFrame) * 0.5;
+          const symbolY = (size - symbolFrame) * 0.5;
+          snapshotCtx.drawImage(canvas, symbolX, symbolY, symbolFrame, symbolFrame);
+
+          const stamp = formatDisplayDate(new Date());
+          const fontSize = Math.round(size * 0.05);
+          const edgePadX = size * 0.055;
+          const topPadY = size * 0.045;
+          const bottomAnchorY = size * 0.965;
+
+          snapshotCtx.font = `700 ${fontSize}px ${CONDENSED_FONT_STACK}`;
+          snapshotCtx.textBaseline = "top";
+          snapshotCtx.textAlign = "right";
+          snapshotCtx.fillStyle = "#ffffff";
+          snapshotCtx.fillText(stamp, size - edgePadX, topPadY);
+
+          snapshotCtx.save();
+          const stampWidth = snapshotCtx.measureText(stamp).width;
+          snapshotCtx.translate(edgePadX + stampWidth, bottomAnchorY);
+          snapshotCtx.rotate(Math.PI);
+          snapshotCtx.textBaseline = "top";
+          snapshotCtx.textAlign = "left";
+          snapshotCtx.fillStyle = "#000000";
+          snapshotCtx.fillText(stamp, 0, 0);
+          snapshotCtx.restore();
+
+          return snapshot;
+        }
+
+        function canvasToBlob(canvasNode) {
+          return new Promise((resolve, reject) => {
+            if (typeof canvasNode.toBlob !== "function") {
+              try {
+                const dataUrl = canvasNode.toDataURL("image/png");
+                fetch(dataUrl)
+                  .then((response) => response.blob())
+                  .then(resolve)
+                  .catch(reject);
+                return;
+              } catch (error) {
+                reject(error);
+                return;
+              }
+            }
+
+            canvasNode.toBlob((blob) => {
+              if (!blob) {
+                reject(new Error("Could not create image blob"));
+                return;
+              }
+              resolve(blob);
+            }, "image/png");
+          });
+        }
+
+        function downloadBlob(blob, fileName) {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = fileName;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+
+        async function shareSnapshot(blob, fileName) {
+          if (!("share" in navigator) || typeof File !== "function") return false;
+          const file = new File([blob], fileName, { type: "image/png" });
+          if ("canShare" in navigator && !navigator.canShare({ files: [file] })) return false;
+          await navigator.share({
+            title: "Mood snapshot",
+            files: [file],
+          });
+          return true;
+        }
+
+        function openBlobInNewTab(blob) {
+          const url = URL.createObjectURL(blob);
+          const opened = window.open(url, "_blank", "noopener,noreferrer");
+          setTimeout(() => URL.revokeObjectURL(url), 6000);
+          return Boolean(opened);
+        }
+
+        async function captureMoodSymbol() {
+          if (saveState.isSaving) return;
+          saveState.isSaving = true;
+          saveShotButton.disabled = true;
+          saveShotButton.classList.add("is-saving");
+          setSaveStatus("Saving...");
+
+          try {
+            const now = new Date();
+            const stamp = formatFilenameStamp(now);
+            const fileName = `Mood - ${stamp.date} - ${stamp.time}.png`;
+            const snapshotCanvas = buildSnapshotCanvas();
+            const blob = await canvasToBlob(snapshotCanvas);
+
+            if (isIOSLike) {
+              try {
+                const shared = await shareSnapshot(blob, fileName);
+                if (shared) {
+                  setSaveStatus("Shared mood snapshot");
+                  return;
+                }
+              } catch (error) {
+                if (error?.name === "AbortError") {
+                  setSaveStatus("Share canceled");
+                  return;
+                }
+              }
+
+              const opened = openBlobInNewTab(blob);
+              if (opened) {
+                setSaveStatus("Opened snapshot tab");
+                return;
+              }
+            }
+
+            downloadBlob(blob, fileName);
+            setSaveStatus("Saved mood snapshot");
+          } catch (_) {
+            setSaveStatus("Couldn’t save snapshot");
+          } finally {
+            saveShotButton.disabled = false;
+            saveShotButton.classList.remove("is-saving");
+            saveState.isSaving = false;
+          }
+        }
+
+        function requestDraw() {
+          if (requestDraw._raf) return;
+          requestDraw._raf = requestAnimationFrame(() => {
+            requestDraw._raf = 0;
+            draw();
+          });
+        }
+
+        canvas.addEventListener("pointerdown", (e) => {
+          resizeCanvasToDisplaySize();
+          let local = getLocalPoint(e);
+          const g = geometry();
+          if (!isInsideCircle(local.x, local.y, g.R)) return;
+          const side = isWhiteAt(local.x, local.y, g.R, g.dividerPoints) ? "white" : "black";
+          const desiredRotation = ORIENTATION_ANGLE[side];
+          if (Math.abs(desiredRotation - viewRotation.current) > 1e-6) {
+            viewRotation.current = desiredRotation;
+            viewRotation.target = desiredRotation;
+            local = getLocalPoint(e);
+          }
+
+          drag.active = true;
+          drag.pointerId = e.pointerId;
+          drag.start = local;
+          drag.last = local;
+          drag.startWhitePush = stateTarget.whitePush;
+          drag.startBlackPush = stateTarget.blackPush;
+          drag.startWhiteLift = stateTarget.whiteLift;
+          drag.startBlackLift = stateTarget.blackLift;
+          drag.startWhiteLocalShiftX = stateTarget.whiteLocalShiftX;
+          drag.startBlackLocalShiftX = stateTarget.blackLocalShiftX;
+          drag.startWhiteLocalShiftY = stateTarget.whiteLocalShiftY;
+          drag.startBlackLocalShiftY = stateTarget.blackLocalShiftY;
+          drag.startWhiteMouthWidth = stateTarget.whiteMouthWidth;
+          drag.startBlackMouthWidth = stateTarget.blackMouthWidth;
+          drag.startWhiteMouthHeight = stateTarget.whiteMouthHeight;
+          drag.startBlackMouthHeight = stateTarget.blackMouthHeight;
+          drag.startWhiteFocusY = stateTarget.whiteFocusY;
+          drag.startBlackFocusY = stateTarget.blackFocusY;
+          drag.mode = side;
+          drag.eyeGrab = null;
+
+          const eyeHitPad = EYE_DRAG_HIT_PAD_CSS * getCanvasScale();
+          if (side === "white" && g.topEye) {
+            const topDist = Math.hypot(local.x - g.topEye.x, local.y - g.topEye.y);
+            if (topDist <= g.topEye.r + eyeHitPad) {
+              drag.eyeGrab = "top";
+            }
+          } else if (side === "black" && g.bottomEye) {
+            const bottomDist = Math.hypot(local.x - g.bottomEye.x, local.y - g.bottomEye.y);
+            if (bottomDist <= g.bottomEye.r + eyeHitPad) {
+              drag.eyeGrab = "bottom";
+            }
+          }
+
+          drag.grabYNorm = clamp(
+            drag.eyeGrab === "top"
+              ? g.topEye.y / g.R
+              : drag.eyeGrab === "bottom"
+                ? g.bottomEye.y / g.R
+                : local.y / g.R,
+            -1,
+            1
+          );
+          const dividerDistNorm =
+            dividerNormalDistanceFromPoints(local.x, local.y, g.R, g.dividerPoints) /
+            Math.max(1e-6, g.R);
+          const dividerAffinity = 1 - smoothstep(0.14, 0.34, dividerDistNorm);
+          drag.noseGrab = clamp(getNoseZoneAffinity(drag.grabYNorm) * dividerAffinity, 0, 1);
+          drag.mouthGrab = clamp(getMouthZoneAffinity(drag.grabYNorm) * (0.35 + 0.65 * dividerAffinity), 0, 1);
+          if (drag.eyeGrab) {
+            // Eye drag should move the full facial mass around the eye anchor.
+            drag.noseGrab = 1;
+            drag.mouthGrab = 1;
+          }
+
+          const influence = getGrabInfluence(drag.grabYNorm);
+          drag.topInfluence = influence.top;
+          drag.bottomInfluence = influence.bottom;
+
+          if (drag.mode === "white") {
+            stateTarget.whiteFocusY = drag.grabYNorm;
+            drag.startWhiteFocusY = stateTarget.whiteFocusY;
+          } else {
+            stateTarget.blackFocusY = drag.grabYNorm;
+            drag.startBlackFocusY = stateTarget.blackFocusY;
+          }
+
+          canvas.setPointerCapture(e.pointerId);
+          requestDraw();
+        });
+
+        canvas.addEventListener("pointermove", (e) => {
+          if (!drag.active || e.pointerId !== drag.pointerId) return;
+          resizeCanvasToDisplaySize();
+
+          const local = getLocalPoint(e);
+          const R = getRadius();
+          const dx = local.x - drag.start.x;
+          const dy = local.y - drag.start.y;
+
+          const localHorizontal = dx / (0.82 * R);
+          const localVertical = dy / (0.58 * R);
+          const globalHorizontal = dx / (1.46 * R);
+          const globalVertical = dy / (0.64 * R);
+          const verticalRatioDrive = globalVertical * 0.2;
+          const pointerYNorm = clamp(local.y / R, -1, 1);
+          const noseGrab = drag.noseGrab;
+          const mouthGrab = drag.mouthGrab;
+          const featureGrab = Math.max(noseGrab, mouthGrab * 0.92);
+          const sideLocalHorizontal = drag.mode === "white" ? localHorizontal : -localHorizontal;
+          const sideGlobalHorizontal = drag.mode === "white" ? globalHorizontal : -globalHorizontal;
+          const isEyeDrag = drag.eyeGrab != null;
+
+          if (isEyeDrag) {
+            const eyeFocusFollow = clamp(0.78 + 0.26 * featureGrab, 0.78, 1);
+
+            if (drag.mode === "white") {
+              stateTarget.whiteLocalShiftX = clamp(
+                drag.startWhiteLocalShiftX + sideLocalHorizontal * 1.04,
+                -1.8,
+                1.8
+              );
+              stateTarget.whiteLocalShiftY = clamp(
+                drag.startWhiteLocalShiftY + localVertical * 4.8,
+                -5.8,
+                5.8
+              );
+              stateTarget.whiteFocusY = clamp(
+                drag.startWhiteFocusY * (1 - eyeFocusFollow) +
+                  pointerYNorm * eyeFocusFollow +
+                  localVertical * 0.42,
+                -1.24,
+                1.24
+              );
+              const eyeToFace = stateTarget.whiteFocusY - EYE_LOAD_TARGETS.top.yNorm;
+              stateTarget.whiteMouthWidth = clamp(
+                drag.startWhiteMouthWidth +
+                  sideLocalHorizontal * 1.95 +
+                  Math.abs(localVertical) * 0.42,
+                -2.6,
+                5.8
+              );
+              stateTarget.whiteMouthHeight = clamp(
+                drag.startWhiteMouthHeight +
+                  localVertical * 2.25 +
+                  sideLocalHorizontal * 0.24 +
+                  eyeToFace * 0.72,
+                -3.2,
+                5.6
+              );
+              stateTarget.whitePush = clampPush(
+                drag.startWhitePush + sideGlobalHorizontal * (0.9 + 0.22 * drag.topInfluence)
+              );
+              stateTarget.blackPush = clampPush(
+                drag.startBlackPush - sideGlobalHorizontal * (0.34 + 0.12 * drag.bottomInfluence)
+              );
+              stateTarget.whiteLift = clamp(
+                drag.startWhiteLift + globalVertical * (2.05 + noseGrab * 0.5),
+                -3.8,
+                3.8
+              );
+              stateTarget.blackLift = clamp(
+                drag.startBlackLift + globalVertical * 0.24,
+                -3.2,
+                3.2
+              );
+            } else {
+              stateTarget.blackLocalShiftX = clamp(
+                drag.startBlackLocalShiftX + sideLocalHorizontal * 1.04,
+                -1.8,
+                1.8
+              );
+              stateTarget.blackLocalShiftY = clamp(
+                drag.startBlackLocalShiftY + localVertical * 4.8,
+                -5.8,
+                5.8
+              );
+              stateTarget.blackFocusY = clamp(
+                drag.startBlackFocusY * (1 - eyeFocusFollow) +
+                  pointerYNorm * eyeFocusFollow +
+                  localVertical * 0.42,
+                -1.24,
+                1.24
+              );
+              const eyeToFace = EYE_LOAD_TARGETS.bottom.yNorm - stateTarget.blackFocusY;
+              stateTarget.blackMouthWidth = clamp(
+                drag.startBlackMouthWidth +
+                  sideLocalHorizontal * 1.95 +
+                  Math.abs(localVertical) * 0.42,
+                -2.6,
+                5.8
+              );
+              stateTarget.blackMouthHeight = clamp(
+                drag.startBlackMouthHeight +
+                  localVertical * 2.25 +
+                  sideLocalHorizontal * 0.24 +
+                  eyeToFace * 0.72,
+                -3.2,
+                5.6
+              );
+              stateTarget.blackPush = clampPush(
+                drag.startBlackPush + sideGlobalHorizontal * (0.9 + 0.22 * drag.bottomInfluence)
+              );
+              stateTarget.whitePush = clampPush(
+                drag.startWhitePush - sideGlobalHorizontal * (0.34 + 0.12 * drag.topInfluence)
+              );
+              stateTarget.blackLift = clamp(
+                drag.startBlackLift + globalVertical * (2.05 + noseGrab * 0.5),
+                -3.8,
+                3.8
+              );
+              stateTarget.whiteLift = clamp(
+                drag.startWhiteLift + globalVertical * 0.24,
+                -3.2,
+                3.2
+              );
+            }
+
+            drag.last = local;
+            requestDraw();
+            return;
+          }
+
+          if (drag.mode === "white") {
+            const topGain = 0.3 + 1.02 * drag.topInfluence;
+            const bottomGain = 0.14 + 0.28 * drag.bottomInfluence;
+            const yBlend = clamp(0.7 + 0.5 * drag.topInfluence + noseGrab * 1.6 + mouthGrab * 1.12, 0.7, 2.6);
+            const focusFollow = clamp(0.44 + featureGrab * 0.5, 0.44, 0.96);
+            const secondaryLift = clamp(0.1 + 0.22 * drag.bottomInfluence + featureGrab * 0.24, 0.1, 0.48);
+
+            stateTarget.whiteLocalShiftX = clamp(
+              drag.startWhiteLocalShiftX + localHorizontal * 0.92,
+              -1.35,
+              1.35
+            );
+            stateTarget.whiteLocalShiftY = clamp(
+              drag.startWhiteLocalShiftY + localVertical * yBlend,
+              -3.6,
+              3.6
+            );
+            stateTarget.whiteMouthWidth = clamp(
+              drag.startWhiteMouthWidth +
+                (sideLocalHorizontal * 1.5 + sideGlobalHorizontal * 0.84 + localVertical * 0.16) *
+                  mouthGrab,
+              -2.4,
+              4.8
+            );
+            stateTarget.whiteMouthHeight = clamp(
+              drag.startWhiteMouthHeight +
+                (localVertical * (1.3 + mouthGrab * 1.5) + sideLocalHorizontal * 0.26) * mouthGrab,
+              -3.2,
+              3.2
+            );
+            stateTarget.whiteFocusY = clamp(
+              drag.startWhiteFocusY * (1 - focusFollow) +
+                pointerYNorm * focusFollow +
+                localVertical * (0.38 + featureGrab * 0.58),
+              -1.24,
+              1.24
+            );
+
+            stateTarget.whitePush = clampPush(
+              drag.startWhitePush + globalHorizontal * topGain + verticalRatioDrive * 0.62
+            );
+            stateTarget.blackPush = clampPush(
+              drag.startBlackPush -
+                globalHorizontal * bottomGain * 0.42 -
+                verticalRatioDrive * 0.58
+            );
+
+            stateTarget.whiteLift = clamp(
+              drag.startWhiteLift +
+                globalVertical * (1.1 + 0.58 * drag.topInfluence + noseGrab * 1.6 + mouthGrab * 0.44),
+              -2.8,
+              2.8
+            );
+            stateTarget.blackLift = clamp(
+              drag.startBlackLift + globalVertical * secondaryLift,
+              -2.8,
+              2.8
+            );
+          } else {
+            const bottomGain = 0.3 + 1.02 * drag.bottomInfluence;
+            const topGain = 0.14 + 0.28 * drag.topInfluence;
+            const yBlend = clamp(0.7 + 0.5 * drag.bottomInfluence + noseGrab * 1.6 + mouthGrab * 1.12, 0.7, 2.6);
+            const focusFollow = clamp(0.44 + featureGrab * 0.5, 0.44, 0.96);
+            const secondaryLift = clamp(0.1 + 0.22 * drag.topInfluence + featureGrab * 0.24, 0.1, 0.48);
+
+            stateTarget.blackLocalShiftX = clamp(
+              drag.startBlackLocalShiftX - localHorizontal * 0.92,
+              -1.35,
+              1.35
+            );
+            stateTarget.blackLocalShiftY = clamp(
+              drag.startBlackLocalShiftY + localVertical * yBlend,
+              -3.6,
+              3.6
+            );
+            stateTarget.blackMouthWidth = clamp(
+              drag.startBlackMouthWidth +
+                (sideLocalHorizontal * 1.5 + sideGlobalHorizontal * 0.84 + localVertical * 0.16) *
+                  mouthGrab,
+              -2.4,
+              4.8
+            );
+            stateTarget.blackMouthHeight = clamp(
+              drag.startBlackMouthHeight +
+                (localVertical * (1.3 + mouthGrab * 1.5) + sideLocalHorizontal * 0.26) * mouthGrab,
+              -3.2,
+              3.2
+            );
+            stateTarget.blackFocusY = clamp(
+              drag.startBlackFocusY * (1 - focusFollow) +
+                pointerYNorm * focusFollow +
+                localVertical * (0.38 + featureGrab * 0.58),
+              -1.24,
+              1.24
+            );
+
+            stateTarget.blackPush = clampPush(
+              drag.startBlackPush - globalHorizontal * bottomGain + verticalRatioDrive * 0.62
+            );
+            stateTarget.whitePush = clampPush(
+              drag.startWhitePush + globalHorizontal * topGain * 0.42 + verticalRatioDrive * 0.58
+            );
+
+            stateTarget.blackLift = clamp(
+              drag.startBlackLift +
+                globalVertical * (1.1 + 0.58 * drag.bottomInfluence + noseGrab * 1.6 + mouthGrab * 0.44),
+              -2.8,
+              2.8
+            );
+            stateTarget.whiteLift = clamp(
+              drag.startWhiteLift + globalVertical * secondaryLift,
+              -2.8,
+              2.8
+            );
+          }
+
+          drag.last = local;
+          requestDraw();
+        });
+
+        function endDrag(e) {
+          if (!drag.active) return;
+          if (e && typeof e.pointerId === "number" && e.pointerId !== drag.pointerId) return;
+          drag.active = false;
+
+          if (
+            drag.pointerId != null &&
+            typeof canvas.hasPointerCapture === "function" &&
+            canvas.hasPointerCapture(drag.pointerId)
+          ) {
+            try {
+              canvas.releasePointerCapture(drag.pointerId);
+            } catch (_) {}
+          }
+
+          drag.pointerId = null;
+          drag.mode = null;
+          drag.eyeGrab = null;
+          drag.noseGrab = 0;
+          drag.mouthGrab = 0;
+          requestDraw();
+        }
+
+        canvas.addEventListener("pointerup", endDrag);
+        canvas.addEventListener("pointercancel", endDrag);
+        canvas.addEventListener("lostpointercapture", () => endDrag());
+        window.addEventListener("blur", () => {
+          endDrag();
+          endBalanceDrag();
+        });
+
+        function endBalanceDrag(e) {
+          if (!balanceDrag.active) return;
+          if (e && typeof e.pointerId === "number" && e.pointerId !== balanceDrag.pointerId) return;
+          balanceDrag.active = false;
+          if (
+            balanceDrag.pointerId != null &&
+            typeof balanceTrack.hasPointerCapture === "function" &&
+            balanceTrack.hasPointerCapture(balanceDrag.pointerId)
+          ) {
+            try {
+              balanceTrack.releasePointerCapture(balanceDrag.pointerId);
+            } catch (_) {}
+          }
+          balanceDrag.pointerId = null;
+        }
+
+        balanceTrack.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          const xNorm = getBalanceTrackXNorm(e);
+          const splitNorm = 1 - balancePositiveRatio;
+          const side = xNorm <= splitNorm ? "black" : "white";
+          balanceDrag.active = true;
+          balanceDrag.pointerId = e.pointerId;
+          balanceDrag.side = side;
+          setBalanceFromPositiveRatio(1 - xNorm, side);
+          if (typeof balanceTrack.setPointerCapture === "function") {
+            balanceTrack.setPointerCapture(e.pointerId);
+          }
+          requestDraw();
+        });
+
+        balanceTrack.addEventListener("pointermove", (e) => {
+          if (!balanceDrag.active || e.pointerId !== balanceDrag.pointerId) return;
+          const xNorm = getBalanceTrackXNorm(e);
+          setBalanceFromPositiveRatio(1 - xNorm, balanceDrag.side);
+          requestDraw();
+        });
+
+        balanceTrack.addEventListener("pointerup", endBalanceDrag);
+        balanceTrack.addEventListener("pointercancel", endBalanceDrag);
+        balanceTrack.addEventListener("lostpointercapture", () => endBalanceDrag());
+
+        balanceTrack.addEventListener("keydown", (e) => {
+          let nextPositive = balancePositiveRatio;
+          if (e.code === "ArrowLeft") {
+            nextPositive -= 0.01;
+          } else if (e.code === "ArrowRight") {
+            nextPositive += 0.01;
+          } else if (e.code === "Home") {
+            nextPositive = PUSH_MIN;
+          } else if (e.code === "End") {
+            nextPositive = PUSH_MAX;
+          } else {
+            return;
+          }
+          e.preventDefault();
+          const side = nextPositive >= balancePositiveRatio ? "white" : "black";
+          setBalanceFromPositiveRatio(nextPositive, side);
+          requestDraw();
+        });
+
+        window.addEventListener("resize", requestDraw, { passive: true });
+        saveShotButton.addEventListener("click", captureMoodSymbol);
+        window.addEventListener("keydown", (event) => {
+          if (event.code !== "Space" || event.repeat) return;
+          const activeTag = (document.activeElement?.tagName || "").toLowerCase();
+          if (activeTag === "input" || activeTag === "textarea" || activeTag === "select") return;
+          event.preventDefault();
+          captureMoodSymbol();
+        });
+
+        requestDraw();
+      })();
+    </script>
+  </body>
+</html>
